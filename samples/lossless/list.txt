@@ -1,0 +1,4 @@
+PeppersRGB_lossless.png, PeppersRGB.bmp
+BaboonRGB_lossless.png, BaboonRGB.bmp
+Peppers_lossless.png, Peppers.bmp
+Goldhill_lossless.png, Goldhill.tiff

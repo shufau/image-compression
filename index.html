@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>圖片壓縮</title>
+  <meta name="claude:search" content="在瀏覽器裡壓縮與解壓縮圖片的工具，分成失真（JPEG）與無失真（PNG）兩種。可以從範例圖片挑選或上傳自己的圖片，並排比較前後兩張圖、放大查看細節，並顯示壓縮比、壓縮率、失真率（MSE）、PSNR 與 SNR。支援 JPG、PNG、WebP、AVIF、BMP、TIFF。">
+  <link rel="icon" href="data:,">
+  <!-- 修改 css 或 js 後，把所有 ?v= 後面的數字加 1，瀏覽器才會重新下載，不會混用新舊檔案 -->
+  <link rel="stylesheet" href="css/style.css?v=2">
+</head>
+<body>
+  <header class="top">
+    <h1>圖片壓縮</h1>
+    <nav aria-label="分類">
+      <a id="nav-lossy" href="#lossy-compress">失真壓縮</a>
+      <a id="nav-lossless" href="#lossless-compress">無失真壓縮</a>
+      <a id="nav-results" href="#results">測試結果</a>
+    </nav>
+    <button id="theme-button" class="plain" type="button">淺色</button>
+  </header>
+
+  <main>
+    <!-- 失真與無失真共用：說明，以及選擇壓縮或解壓縮 -->
+    <div id="method-bar" class="method-bar">
+      <div>
+        <h2 id="method-title"></h2>
+        <p id="method-text"></p>
+      </div>
+      <nav class="tasks" aria-label="壓縮或解壓縮">
+        <a id="task-compress">壓縮</a>
+        <a id="task-decompress">解壓縮</a>
+      </nav>
+    </div>
+
+    <!-- 壓縮 -->
+    <div id="page-compress">
+      <section class="block">
+        <div class="block-head">
+          <h3>選擇圖片與壓縮</h3>
+          <button class="toggle" type="button" aria-controls="compress-setup" aria-expanded="true">收合</button>
+        </div>
+        <div id="compress-setup" class="setup">
+          <div>
+            <div class="preview">
+              <p id="compress-empty">選一張範例圖片，或上傳自己的圖片。</p>
+              <canvas id="compress-preview" role="img" aria-label="原圖預覽" hidden></canvas>
+            </div>
+            <p id="compress-facts" class="facts">原圖預覽</p>
+            <div class="pickers">
+              <div>
+                <h4>範例圖片</h4>
+                <ul id="compress-samples" class="samples"></ul>
+              </div>
+              <div>
+                <h4>上傳圖片</h4>
+                <input id="compress-file" type="file" hidden>
+                <button id="compress-upload" class="upload" type="button"><strong>選擇圖片</strong><span>或拖曳到這裡</span></button>
+                <p class="note">支援 JPG、PNG、WebP、AVIF、BMP、TIFF</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="operations">
+            <h4>壓縮設定</h4>
+            <div id="lossy-settings">
+              <label class="row" for="quality">品質 <output id="quality-value">75</output></label>
+              <input id="quality" type="range" min="1" max="100" value="75">
+              <p class="note">越低檔案越小，失真越大。</p>
+              <label class="row" for="color-size">顏色解析度</label>
+              <select id="color-size">
+                <option value="half">長寬縮小一半（4:2:0）</option>
+                <option value="full">完整保留（4:4:4）</option>
+              </select>
+              <p id="gray-note" class="note" hidden>這是灰階圖，沒有顏色資料，不受這個設定影響。</p>
+            </div>
+            <p id="lossless-settings" class="note">無失真壓縮會保留每一個像素，沒有需要調整的設定。</p>
+            <button id="compress-start" class="main" type="button" disabled>開始壓縮</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="compress-output" hidden>
+        <section class="block">
+          <div class="block-head">
+            <h3>壓縮結果</h3>
+            <button id="send-to-decompress" class="outline" type="button">拿去解壓縮</button>
+            <button id="download-compressed" class="main" type="button">下載壓縮檔</button>
+            <button class="toggle" type="button" aria-controls="compress-numbers" aria-expanded="true">收合</button>
+          </div>
+          <div id="compress-numbers">
+            <dl id="compress-cards" class="cards"></dl>
+            <p id="compress-note" class="remark" hidden></p>
+            <div id="compress-bars" class="bars"></div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-head">
+            <h3>原圖與壓縮後的比較</h3>
+            <label class="sync"><input id="compress-sync" type="checkbox" checked> 兩張圖一起放大與移動</label>
+            <button class="toggle" type="button" aria-controls="compress-pictures" aria-expanded="true">收合</button>
+          </div>
+          <div id="compress-pictures">
+            <p class="note zoom-hint">在圖片上滾動滑鼠滾輪可以放大與縮小；點一下放大 2 倍；放大後按住可以拖曳。滑鼠在圖片上時不會捲動網頁，要捲動請移到圖片外面。</p>
+            <div class="pictures">
+              <article>
+                <h4>原圖</h4>
+                <p id="compress-before-name" class="file-name"></p>
+                <div class="frame"><div id="compress-before-view" class="view" tabindex="0" role="group" aria-label="原圖"><canvas id="compress-before-canvas"></canvas></div></div>
+                <div id="compress-before-zoom" class="zoom"></div>
+                <dl id="compress-before-info" class="info"></dl>
+              </article>
+              <article class="after">
+                <h4>壓縮後</h4>
+                <p id="compress-after-name" class="file-name"></p>
+                <div class="frame"><div id="compress-after-view" class="view" tabindex="0" role="group" aria-label="壓縮後"><canvas id="compress-after-canvas"></canvas></div></div>
+                <div id="compress-after-zoom" class="zoom"></div>
+                <dl id="compress-after-info" class="info"></dl>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-head">
+            <h3 id="compress-steps-title"></h3>
+            <button class="toggle" type="button" aria-controls="compress-steps" aria-expanded="true">收合</button>
+          </div>
+          <ol id="compress-steps" class="steps"></ol>
+        </section>
+      </div>
+    </div>
+
+    <!-- 解壓縮：區塊的順序與「壓縮」相同 -->
+    <div id="page-decompress" hidden>
+      <section class="block">
+        <div class="block-head">
+          <h3>選擇壓縮檔與解壓縮</h3>
+          <button class="toggle" type="button" aria-controls="decompress-setup" aria-expanded="true">收合</button>
+        </div>
+        <div id="decompress-setup" class="setup">
+          <div>
+            <div class="preview">
+              <p id="decompress-empty">選一個範例壓縮檔，或上傳自己的壓縮檔。</p>
+              <canvas id="decompress-preview" role="img" aria-label="壓縮檔預覽" hidden></canvas>
+            </div>
+            <p id="decompress-facts" class="facts">壓縮檔預覽</p>
+            <div class="pickers">
+              <div>
+                <h4>範例壓縮檔</h4>
+                <ul id="lossy-samples" class="samples"></ul>
+                <ul id="lossless-samples" class="samples" hidden></ul>
+                <p class="note">事先用測試圖壓縮好的檔案，JPEG 的品質是 75。</p>
+              </div>
+              <div>
+                <h4>上傳壓縮檔</h4>
+                <input id="decompress-file" type="file" hidden>
+                <button id="decompress-upload" class="upload" type="button"><strong>選擇壓縮檔</strong><span>或拖曳到這裡</span></button>
+                <p id="decompress-format" class="note"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="operations">
+            <h4>解壓縮設定</h4>
+            <p id="decompress-text" class="note"></p>
+            <button id="decompress-start" class="main" type="button" disabled>開始解壓縮</button>
+            <p class="note">解壓縮後一律存成沒有壓縮的 .bmp。如果壓縮前的檔案本來就壓縮過（例如 JPG），.bmp 會比它大。</p>
+          </div>
+        </div>
+      </section>
+
+      <div id="decompress-output" hidden>
+        <section class="block">
+          <div class="block-head">
+            <h3>解壓縮結果</h3>
+            <button id="download-bmp" class="main" type="button">下載解壓縮後的圖（.bmp）</button>
+            <button class="toggle" type="button" aria-controls="decompress-numbers" aria-expanded="true">收合</button>
+          </div>
+          <div id="decompress-numbers">
+            <p id="decompress-cards-hint" class="hint"></p>
+            <dl id="decompress-cards" class="cards"></dl>
+            <div id="decompress-bars" class="bars"></div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-head">
+            <h3 id="decompress-pictures-title"></h3>
+            <label class="sync"><input id="decompress-sync" type="checkbox" checked> <span id="decompress-sync-text"></span></label>
+            <button class="toggle" type="button" aria-controls="decompress-pictures" aria-expanded="true">收合</button>
+          </div>
+          <div id="decompress-pictures">
+            <p id="decompress-pictures-hint" class="hint"></p>
+            <p class="note zoom-hint">在圖片上滾動滑鼠滾輪可以放大與縮小；點一下放大 2 倍；放大後按住可以拖曳。滑鼠在圖片上時不會捲動網頁，要捲動請移到圖片外面。</p>
+            <div class="pictures">
+              <article id="decompress-original" hidden>
+                <h4>原圖</h4>
+                <p id="decompress-original-name" class="file-name"></p>
+                <div class="frame"><div id="decompress-original-view" class="view" tabindex="0" role="group" aria-label="原圖"><canvas id="decompress-original-canvas"></canvas></div></div>
+                <div id="decompress-original-zoom" class="zoom"></div>
+                <dl id="decompress-original-info" class="info"></dl>
+              </article>
+              <article>
+                <h4>解壓縮前</h4>
+                <p id="decompress-before-name" class="file-name"></p>
+                <div class="frame"><div id="decompress-before-view" class="view" tabindex="0" role="group" aria-label="解壓縮前"><canvas id="decompress-before-canvas"></canvas></div></div>
+                <div id="decompress-before-zoom" class="zoom"></div>
+                <dl id="decompress-before-info" class="info"></dl>
+              </article>
+              <article class="after">
+                <h4>解壓縮後</h4>
+                <p id="decompress-after-name" class="file-name"></p>
+                <div class="frame"><div id="decompress-after-view" class="view" tabindex="0" role="group" aria-label="解壓縮後"><canvas id="decompress-after-canvas"></canvas></div></div>
+                <div id="decompress-after-zoom" class="zoom"></div>
+                <dl id="decompress-after-info" class="info"></dl>
+                <p class="note bmp-hint">解壓縮後一律存成沒有壓縮的 .bmp，和壓縮前是什麼格式無關。</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="block-head">
+            <h3 id="decompress-steps-title"></h3>
+            <button class="toggle" type="button" aria-controls="decompress-steps" aria-expanded="true">收合</button>
+          </div>
+          <ol id="decompress-steps" class="steps"></ol>
+        </section>
+      </div>
+    </div>
+
+    <!-- 測試結果 -->
+    <div id="page-results" hidden>
+      <section class="block">
+        <div class="block-head">
+          <h3>測試所有範例圖片</h3>
+          <button class="toggle" type="button" aria-controls="test-setup" aria-expanded="true">收合</button>
+        </div>
+        <div id="test-setup">
+          <p>每張圖依序經過三個步驟，失真與無失真各做一次：</p>
+          <ol class="flow">
+            <li><strong>壓縮</strong>：原圖壓縮成 .jpg 或 .png，計算壓縮比。</li>
+            <li><strong>解壓縮</strong>：把壓縮檔解開，還原成 .bmp。</li>
+            <li><strong>比較</strong>：解壓縮後的圖和原圖逐個像素相減，計算失真率（MSE 均方誤差）與 PSNR。</li>
+          </ol>
+          <div class="test-tools">
+            <label for="test-quality">JPEG 品質 <output id="test-quality-value">75</output></label>
+            <input id="test-quality" type="range" min="1" max="100" value="75">
+            <button id="test-start" class="main" type="button">開始測試</button>
+          </div>
+          <p id="test-status" class="note" role="status"></p>
+        </div>
+      </section>
+
+      <section id="test-output" class="block" hidden>
+        <div class="block-head">
+          <h3>測試結果</h3>
+          <button id="test-download" class="outline" type="button" disabled>下載表格（.csv）</button>
+          <button class="toggle" type="button" aria-controls="test-body" aria-expanded="true">收合</button>
+        </div>
+        <div id="test-body">
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th colspan="3">原圖</th><th rowspan="2">方法</th><th colspan="3">壓縮後</th><th colspan="4">解壓縮後，和原圖比較</th>
+                </tr>
+                <tr>
+                  <th>圖片</th><th>檔案大小</th><th>像素大小<small>未壓縮</small></th>
+                  <th>檔案大小</th><th>壓縮比<small>和原檔案比</small></th><th>壓縮比<small>和像素比</small></th>
+                  <th>還原的圖</th><th>檔案大小<small>.bmp</small></th><th>失真率<small>MSE 均方誤差</small></th><th>PSNR</th>
+                </tr>
+              </thead>
+              <tbody id="test-rows"></tbody>
+            </table>
+          </div>
+          <p class="note">大小的單位是 byte。原檔案本身可能已經壓縮過（例如 JPG），所以另外列出「和像素比」，用未壓縮的像素大小計算。解壓縮後一律存成沒有壓縮的 .bmp。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="message">
+    <h2 id="message-title"></h2>
+    <p id="message-text"></p>
+    <button id="message-close" class="main" type="button">知道了</button>
+  </dialog>
+
+  <!-- 演算法 -->
+  <script src="js/huffman.js?v=2"></script>
+  <script src="js/jpeg.js?v=2"></script>
+  <script src="js/png.js?v=2"></script>
+  <!-- 圖片檔案與數值 -->
+  <script src="js/image-file.js?v=2"></script>
+  <script src="js/metrics.js?v=2"></script>
+  <!-- 網頁 -->
+  <script src="js/result-view.js?v=2"></script>
+  <script src="js/compress-page.js?v=2"></script>
+  <script src="js/decompress-page.js?v=2"></script>
+  <script src="js/results-page.js?v=2"></script>
+  <script src="js/main.js?v=2"></script>
+</body>
+</html>

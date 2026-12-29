@@ -1,0 +1,4 @@
+PeppersRGB.bmp
+BaboonRGB.bmp
+Peppers.bmp
+Goldhill.tiff
